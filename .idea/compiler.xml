@@ -10,6 +10,7 @@
           <entry name="$MAVEN_REPOSITORY$/org/projectlombok/lombok/1.18.46/lombok-1.18.46.jar" />
         </processorPath>
         <module name="product-service" />
+        <module name="shared-log-lib" />
         <module name="order-service" />
       </profile>
     </annotationProcessing>
@@ -18,6 +19,7 @@
     <option name="ADDITIONAL_OPTIONS_OVERRIDE">
       <module name="order-service" options="-parameters" />
       <module name="product-service" options="-parameters" />
+      <module name="shared-log-lib" options="-parameters" />
     </option>
   </component>
 </project>
