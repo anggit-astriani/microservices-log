@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.postgresql.util.PGobject;
 
 import java.time.LocalDateTime;
 
@@ -25,9 +26,9 @@ public class LogEvent {
 
     private String httpUrl;
 
-    private String request;
+    private PGobject request;
 
-    private String response;
+    private PGobject response;
 
     private String errorCode;
 

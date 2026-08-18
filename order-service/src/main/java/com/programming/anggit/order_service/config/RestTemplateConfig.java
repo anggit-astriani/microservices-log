@@ -1,14 +1,19 @@
 package com.programming.anggit.order_service.config;
 
+import com.programming.anggit.shared_log_lib.http.CorrelationRestTemplateInterceptor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
+
+import java.util.List;
 
 @Configuration
 public class RestTemplateConfig {
 
     @Bean
     public RestTemplate restTemplate() {
-        return new RestTemplate();
+        RestTemplate restTemplate = new RestTemplate();
+        restTemplate.setInterceptors(List.of(new CorrelationRestTemplateInterceptor()));
+        return restTemplate;
     }
 }

@@ -5,6 +5,8 @@ import com.programming.anggit.order_service.dto.OrderResponse;
 import com.programming.anggit.order_service.dto.ProductDTO;
 import com.programming.anggit.order_service.entity.Order;
 import com.programming.anggit.order_service.repository.OrderRepository;
+import com.programming.anggit.shared_log_lib.helper.LogHelper;
+import com.programming.anggit.shared_log_lib.model.Protocol;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,14 +20,26 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OrderService {
 
+    private static final String CREATED_BY = "SYSTEM";
+
     private final OrderRepository orderRepository;
     private final RestTemplate restTemplate;
+    private final LogHelper logHelper;
 
     @Value("${product-service.url}")
     private String productServiceUrl;
 
     public OrderResponse createOrder(OrderRequest request) {
         String url = productServiceUrl + "/api/products/" + request.getProductId();
+
+        try {
+            ProductDTO product = restTemplate.getForObject(url, ProductDTO.class);
+            logHelper.success("fetchProduct", "INTEGRATION", url, null, product, CREATED_BY, Protocol.REST);
+        } catch (Exception e) {
+            logHelper.error("fetchProduct", "INTEGRATION", url, null, CREATED_BY, Protocol.REST, "ORD-INTG-01", e);
+            throw new RuntimeException("Gagal mengambil data produk dari Product Service", e);
+        }
+
         ProductDTO product = restTemplate.getForObject(url, ProductDTO.class);
 
         if (product == null) {
@@ -50,10 +64,16 @@ public class OrderService {
         Order saved = orderRepository.save(order);
 
         String reduceStockUrl = productServiceUrl + "/api/products/reduce-stock";
-        restTemplate.put(reduceStockUrl, Map.of(
-                "id", product.getId(),
-                "quantity", request.getQuantity()
-        ));
+        Map<String, Object> payload = Map.of("id", product.getId(), "quantity", request.getQuantity());
+
+        try {
+            restTemplate.put(reduceStockUrl, payload);
+            logHelper.success("reduceProductStock", "INTEGRATION", url, payload, null, CREATED_BY, Protocol.REST);
+        } catch (Exception e) {
+            logHelper.error("reduceProductStock", "INTEGRATION", url, payload, CREATED_BY, Protocol.REST, "ORD-INTG-02", e);
+            throw new RuntimeException("Gagal mengurangi stok produk di Product Service", e);
+        }
+
         return toDto(saved);
     }
 

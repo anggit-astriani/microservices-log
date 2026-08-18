@@ -11,6 +11,7 @@ public class DatabaseLogWriter implements LogWriter {
         this.logDbClient = logDbClient;
     }
 
+    @Override
     public void write(LogEvent event) {
         logDbClient.insert(event);
     }
