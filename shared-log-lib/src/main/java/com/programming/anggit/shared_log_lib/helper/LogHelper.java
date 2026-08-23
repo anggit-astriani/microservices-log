@@ -2,20 +2,26 @@ package com.programming.anggit.shared_log_lib.helper;
 
 import java.time.LocalDateTime;
 
+import com.programming.anggit.shared_log_lib.model.LogParam;
+import jakarta.servlet.http.HttpServletRequest;
 import org.postgresql.util.PGobject;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.programming.anggit.shared_log_lib.context.CorrelationContext;
 import com.programming.anggit.shared_log_lib.model.LogEvent;
-import com.programming.anggit.shared_log_lib.model.Protocol;
 import com.programming.anggit.shared_log_lib.spi.LogWriter;
 
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 import tools.jackson.databind.ObjectMapper;
 
 public class LogHelper {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LogHelper.class);
+
+    private static final String CREATED_BY = "SYSTEM";
 
     private final LogWriter logWriter;
     private final ObjectMapper objectMapper;
@@ -27,85 +33,53 @@ public class LogHelper {
         this.serviceName = serviceName;
     }
 
-    public void success(
-            String functionName,
-            String transactionType,
-            String httpUrl,
-            Object request,
-            Object response,
-            String createdBy,
-            Protocol protocol
-    ) {
-
-        save(
-                functionName,
-                transactionType,
-                httpUrl,
-                request,
-                response,
-                createdBy,
-                protocol,
-                null,
-                null
-        );
-    }
-
-    public void error(
-            String functionName,
-            String transactionType,
-            String httpUrl,
-            Object request,
-            String createdBy,
-            Protocol protocol,
-            String errorCode,
-            Exception exception
-    ) {
-
-        save(
-                functionName,
-                transactionType,
-                httpUrl,
-                request,
-                null,
-                createdBy,
-                protocol,
-                errorCode,
-                exception.getMessage()
-        );
-    }
-
-    private void save(
-            String functionName,
-            String transactionType,
-            String httpUrl,
-            Object request,
-            Object response,
-            String createdBy,
-            Protocol protocol,
-            String errorCode,
-            String errorMessage
-    ) {
+    public void log(LogParam logParam) {
+        String functionName = "functionName";
+        String httpUrl = (logParam.getHttpUrl() != null && !logParam.getHttpUrl().isBlank())
+                ? logParam.getHttpUrl()
+                : resolveCurrentEndpoint();
+        String errorRuntime = (logParam.getErrorRuntime() != null && !logParam.getErrorRuntime().isBlank())
+                ? logParam.getErrorRuntime()
+                : (logParam.getException() != null ? logParam.getException().getMessage() : null);
         try {
             LogEvent event = LogEvent.builder()
                     .createdAt(LocalDateTime.now())
-                    .createdBy(createdBy)
+                    .createdBy(CREATED_BY)
                     .correlationId(CorrelationContext.get())
-                    .tagService(serviceName + "-" + functionName)
-                    .transactionType(transactionType)
+                    .tagService(logParam.getTagService())
+                    .transactionType(logParam.getTransactionType())
                     .httpUrl(httpUrl)
-                    .request(toPGobject(request))
-                    .response(toPGobject(response))
-                    .errorCode(errorCode)
-                    .errorMessage(errorMessage)
-                    .protocol(protocol)
+                    .request(toPGobject(logParam.getRequest()))
+                    .response(toPGobject(logParam.getResponse()))
+                    .errorCode(logParam.getErrorCode())
+                    .errorRuntime(errorRuntime)
+                    .protocol(logParam.getProtocol())
                     .build();
 
             logWriter.write(event);
-
         } catch (Exception e) {
             LOGGER.error("Gagal menulis log [correlationId={}, tagService={}]: {}",
                     CorrelationContext.get(), serviceName + "-" + functionName, e.getMessage(), e);
         }
+    }
+
+    private String resolveCurrentEndpoint() {
+        try {
+            RequestAttributes requestAttributes = RequestContextHolder.getRequestAttributes();
+
+            if (requestAttributes instanceof ServletRequestAttributes servletAttributes) {
+                HttpServletRequest request = servletAttributes.getRequest();
+                return request.getRequestURI();
+            }
+        } catch (IllegalStateException e) {
+            // Terjadi jika RequestContextHolder dipanggil di luar thread Web Request (misal: Async / Scheduled Task)
+            LOGGER.debug("Di luar skop HTTP request context, URL tidak dapat diambil: {}", e.getMessage());
+        } catch (Exception e) {
+            // Menangkap kesalahan tak terduga lainnya tanpa menggagalkan flow utama
+            LOGGER.warn("Gagal mendapatkan URI request saat ini: {}", e.getMessage());
+        }
+
+        return null;
     }
 
     private PGobject toPGobject(Object object) {

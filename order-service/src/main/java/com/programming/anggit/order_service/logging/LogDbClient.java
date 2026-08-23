@@ -1,16 +1,17 @@
 package com.programming.anggit.order_service.logging;
 
-import com.programming.anggit.shared_log_lib.model.LogEvent;
+import java.sql.Timestamp;
+
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import java.sql.Timestamp;
+import com.programming.anggit.shared_log_lib.model.LogEvent;
 
 public class LogDbClient {
 
     private static final String INSERT_SQL = """
-            INSERT INTO system_logs
+            INSERT INTO system_log.system_logs
                 (created_at, created_by, correlation_id, tag_service, transaction_type,
-                 http_url, request, response, error_code, error_message, protocol)
+                 http_url, request, response, error_code, error_runtime, protocol)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
@@ -31,7 +32,7 @@ public class LogDbClient {
                 event.getRequest(),
                 event.getResponse(),
                 event.getErrorCode(),
-                event.getErrorMessage(),
+                event.getErrorRuntime(),
                 event.getProtocol() != null ? event.getProtocol().name() : null
         );
     }

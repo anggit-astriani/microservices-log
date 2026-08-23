@@ -2,8 +2,11 @@ package com.programming.anggit.order_service.config;
 
 import com.programming.anggit.order_service.logging.LogDbClient;
 import com.programming.anggit.order_service.logging.DatabaseLogWriter;
+import com.programming.anggit.shared_log_lib.exception.GlobalExceptionHandler;
 import com.programming.anggit.shared_log_lib.helper.LogHelper;
+import com.programming.anggit.shared_log_lib.helper.ServiceLogHelper;
 import com.programming.anggit.shared_log_lib.middleware.CorrelationIdFilter;
+import com.programming.anggit.shared_log_lib.middleware.RequestCachingFilter;
 import com.programming.anggit.shared_log_lib.spi.LogWriter;
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
@@ -12,6 +15,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Import;
 import org.springframework.core.Ordered;
 import org.springframework.jdbc.core.JdbcTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -19,6 +23,7 @@ import tools.jackson.databind.ObjectMapper;
 import javax.sql.DataSource;
 
 @Configuration
+@Import(GlobalExceptionHandler.class)
 public class LogConfig {
 
     @Value("${log.datasource.jdbc-url}")
@@ -71,12 +76,27 @@ public class LogConfig {
     }
 
     @Bean
+    public ServiceLogHelper serviceLogHelper(LogHelper logHelper) {
+        return new ServiceLogHelper(logHelper);
+    }
+
+    @Bean
     public FilterRegistrationBean<CorrelationIdFilter> correlationIdFilter() {
         FilterRegistrationBean<CorrelationIdFilter> registration = new FilterRegistrationBean<>();
         registration.setFilter(new CorrelationIdFilter(servicePrefix));
         registration.addUrlPatterns("/*");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         registration.setName("correlationIdFilter");
+        return registration;
+    }
+
+    @Bean
+    public FilterRegistrationBean<RequestCachingFilter> requestCachingFilter() {
+        FilterRegistrationBean<RequestCachingFilter> registration = new FilterRegistrationBean<>();
+        registration.setFilter(new RequestCachingFilter());
+        registration.addUrlPatterns("/*");
+        registration.setOrder(Ordered.HIGHEST_PRECEDENCE + 1);
+        registration.setName("requestCachingFilter");
         return registration;
     }
 

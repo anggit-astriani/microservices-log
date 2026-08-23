@@ -32,7 +32,7 @@ public class LogEvent {
 
     private String errorCode;
 
-    private String errorMessage;
+    private String errorRuntime;
 
     private Protocol protocol;
 }
